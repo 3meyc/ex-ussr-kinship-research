@@ -576,9 +576,9 @@ def main() -> int:
         print("- лица по living_status: " + (", ".join(f"{key}={living[key]}" for key in sorted(living)) or "нет"))
         if markers:
             print("- в отчёте: " + ", ".join(f"[{name}]={count}" for name, count in markers.items()))
-        if artifacts_without_search_rows:
+        if summary.get("artifacts_without_search_rows"):
             print("- артефакты без строки журнала (включая материалы пользователя): "
-                  + ", ".join(artifacts_without_search_rows))
+                  + ", ".join(summary["artifacts_without_search_rows"]))
         if errors:
             print("\nОШИБКИ:")
             for item in errors:

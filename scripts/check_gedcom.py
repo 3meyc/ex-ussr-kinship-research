@@ -370,7 +370,7 @@ def check_links(records: list[Node], version: str | None, errors: list[str]) -> 
 
 def read_register(path: Path, required: set[str], errors: list[str]) -> list[dict[str, str]]:
     try:
-        rows, file_errors = read_csv(path, required)
+        rows, _lines, file_errors = read_csv(path, required)
     except (UnicodeError, csv.Error) as exc:
         errors.append(f"{path.name}: ошибка чтения CSV: {exc}")
         return []

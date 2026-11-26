@@ -58,7 +58,7 @@ For a single project, put the folder in `.claude/skills/` inside the repository.
 
 ## Use
 
-Describe the family question. The agent works from available information and continues while questions or access requests await a reply. For example:
+Describe the family question; a message that starts with `Geno:` / `Гено:` (or `Geno,` / `Гено,`) is a research request for this skill, and the agent replies in that message's language. The agent works from available information and continues while questions or access requests await a reply. For example:
 
 - *"My great-grandfather was exiled to Kazakhstan in the 1930s. Help me find his parents in church records."*
 - *"Here are scans of a marriage certificate and a soldier card. Check whether they are the same person and build the evidence chain."*

@@ -1077,7 +1077,8 @@ class PdfBuild(CaseTestBase):
         self.assertEqual(set(self.snapshot()), set(PRIVATE) | {PRIVATE_PDF})
         self.assertEqual(self.folders(), {"private"})
         self.assertTrue((self.tree / PRIVATE_PDF).read_bytes().startswith(b"%PDF-"))
-        self.assertEqual(stat.S_IMODE((self.tree / PRIVATE_PDF).stat().st_mode), 0o600)
+        if os.name != "nt":  # Windows has no POSIX permission bits
+            self.assertEqual(stat.S_IMODE((self.tree / PRIVATE_PDF).stat().st_mode), 0o600)
         self.assert_counts(proc.stdout, 6, 7, 0)
 
     def test_shareable_build_keeps_private_files(self):

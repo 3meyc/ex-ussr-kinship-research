@@ -55,9 +55,10 @@ def next_id(rows, field, prefix):
 def stored_path(path, case):
     """Путь для реестров дела: внутри дела — относительный, иначе как задан, без раскрытия `~`.
 
-    Абсолютный путь выдавал бы имя пользователя и устройство папок при передаче дела."""
+    Абсолютный путь выдавал бы имя пользователя и устройство папок при передаче дела.
+    Разделитель всегда `/`, чтобы дело, начатое в Windows, открывалось на macOS и Linux."""
     try:
-        return str(Path(path).expanduser().resolve().relative_to(case))
+        return Path(path).expanduser().resolve().relative_to(case).as_posix()
     except ValueError:
         return str(path)
 
@@ -285,7 +286,9 @@ def register(case, input_path, goal):
             row = {field: "" for field in artifact_fields}
             row.update({key: value for key, value in item.items() if key in row})
             # Путь снапшота — относительно дела: абсолютный выдал бы имя пользователя при передаче дела.
-            locators = locator_values(item, snapshot.relative_to(case), artifact_fields)
+            # Разделитель `/`, чтобы дело, начатое в Windows, открывалось на macOS и Linux.
+            snapshot_path = snapshot.relative_to(case).as_posix()
+            locators = locator_values(item, snapshot_path, artifact_fields)
             local = locators.get("local_path", "")
             combined = locators.get("source_url_or_path", "")
             if not local and combined and not (item.get("source_url") or "").strip() and not is_url_locator(combined):
@@ -301,7 +304,7 @@ def register(case, input_path, goal):
                         "directness": "lead-only", "status": "lead-only",
                         "provenance_level": ("Ручная заметка; происхождение первоисточника не проверено"
                                              if source == "manual" else "источник индекса установлен; оригинал не проверен"),
-                        "access_notes": f"{marker}; snapshot={snapshot.relative_to(case)}{hash_note}",
+                        "access_notes": f"{marker}; snapshot={snapshot_path}{hash_note}",
                         "sha256": digest,
                         "reliability_notes": "Совпадение — кандидат. Происхождение и группу исходного документа проверить по источнику."
                         + (" Локальная копия недоступна для хеширования; её sha256 не установлен, снимок заметки сохранён отдельно." if local and not digest else "")

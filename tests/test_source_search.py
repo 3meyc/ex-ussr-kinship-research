@@ -192,7 +192,15 @@ class GwarTests(unittest.TestCase):
                     for alias_name in ("symlink.json", "hardlink.json"):
                         alias = Path(tmp) / alias_name
                         if alias_name == "symlink.json":
-                            alias.symlink_to(source)
+                            try:
+                                alias.symlink_to(source)
+                            except OSError as error:
+                                # Windows без режима разработчика или прав администратора не создаёт
+                                # символическую ссылку (ERROR_PRIVILEGE_NOT_HELD); жёсткая ссылка
+                                # ниже проверяется всё равно.
+                                if getattr(error, "winerror", None) == 1314:
+                                    continue
+                                raise
                         else:
                             alias.hardlink_to(source)
                         self.assertEqual(gwar.main([command, "--input", str(source), "--out", str(alias)]), 1)
@@ -308,6 +316,7 @@ class RegistrationTests(unittest.TestCase):
         artifact = self.rows("artifact-register.csv")[0]
         snapshot = artifact["source_url_or_path"]
         self.assertTrue(snapshot.startswith("sources/familysearch/"), snapshot)
+        self.assertIn("snapshot=" + snapshot, artifact["access_notes"])
         self.assertTrue((self.case / snapshot).is_file())
         log_filters = json.loads(self.rows("search-log.csv")[0]["filters"])
         self.assertEqual(log_filters["input"], "imports/analysis.json")
@@ -315,7 +324,8 @@ class RegistrationTests(unittest.TestCase):
     def test_input_outside_the_case_keeps_tilde_unexpanded(self):
         home = self.directory / "home"
         common.save_json(home / "analysis.json", self.unlocated_analysis())
-        with patch.dict(os.environ, {"HOME": str(home)}):
+        # Windows раскрывает `~` по USERPROFILE, остальные системы — по HOME.
+        with patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}):
             register_search.register(self.case, "~/analysis.json", "goal")
         log_filters = json.loads(self.rows("search-log.csv")[0]["filters"])
         self.assertEqual(log_filters["input"], "~/analysis.json")

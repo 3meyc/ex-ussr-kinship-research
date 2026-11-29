@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 import stat
 import subprocess
 import sys
@@ -25,6 +26,7 @@ def init(case: Path, *extra: str) -> subprocess.CompletedProcess:
     )
 
 
+@unittest.skipIf(os.name == "nt", "Windows has no POSIX permission bits; the profile folder's ACL protects a case")
 class CaseDirectoryPermissions(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()

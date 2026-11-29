@@ -2,6 +2,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -19,6 +20,17 @@ try:
     import defusedxml
 except ImportError:
     openpyxl = None
+
+
+def make_symlink(link, target):
+    """Создать символическую ссылку; False, если Windows без режима разработчика её не даёт."""
+    try:
+        link.symlink_to(target)
+    except OSError as error:
+        if getattr(error, "winerror", None) == 1314:  # ERROR_PRIVILEGE_NOT_HELD
+            return False
+        raise
+    return True
 
 
 class TableIndexTests(unittest.TestCase):
@@ -55,7 +67,10 @@ class TableIndexTests(unittest.TestCase):
 
     def test_bad_input_fails_without_partial_output(self):
         self.write_csv([["имя", "имя"], ["А", "Б"]])
-        proc = subprocess.run([sys.executable, table_index.__file__, str(self.path), "--name-column", "имя", "--variant", "А"], capture_output=True, text=True)
+        # Кодировка pipe задана явно: иначе в Windows она зависит от окружения (cp1251 или UTF-8).
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+        proc = subprocess.run([sys.executable, table_index.__file__, str(self.path), "--name-column", "имя", "--variant", "А"],
+                              capture_output=True, text=True, encoding="utf-8", env=env)
         self.assertEqual(proc.returncode, 2)
         self.assertEqual(proc.stdout, "")
         self.assertIn("уникальными", proc.stderr)
@@ -83,11 +98,13 @@ class TableIndexTests(unittest.TestCase):
     def test_private_output_and_existing_symlinks(self):
         output = self.path.with_suffix(".json")
         table_index.write_new_result(output, b'{"ok":true}\n')
-        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+        if os.name != "nt":  # Windows has no POSIX permission bits
+            self.assertEqual(output.stat().st_mode & 0o777, 0o600)
         self.assertEqual(list(output.parent.glob(".table-*")), [])
         dangling = output.parent / "dangling.json"
         target = output.parent / "absent.json"
-        dangling.symlink_to(target)
+        if not make_symlink(dangling, target):
+            self.skipTest("a symbolic link needs Developer Mode or an elevated shell on Windows")
         with self.assertRaises(FileExistsError):
             table_index.write_new_result(dangling, b"{}")
         self.assertFalse(target.exists())
@@ -113,12 +130,15 @@ class TableIndexTests(unittest.TestCase):
 
     def test_source_symlink_and_non_regular_file(self):
         self.write_csv([["имя"], ["Анна"]])
+        # Windows refuses to open a folder (PermissionError) before the regular-file check;
+        # main() reports both as exit 2.
+        with self.assertRaises((ValueError, PermissionError) if os.name == "nt" else ValueError):
+            table_index.read_payload(self.path.parent)
         link = self.path.parent / "linked.csv"
-        link.symlink_to(self.path)
+        if not make_symlink(link, self.path):
+            self.skipTest("a symbolic link needs Developer Mode or an elevated shell on Windows")
         result = table_index.analyze(link, None, ["имя"], ["Анна"], [])
         self.assertEqual(result["source"]["sha256"], hashlib.sha256(self.path.read_bytes()).hexdigest())
-        with self.assertRaises(ValueError):
-            table_index.read_payload(self.path.parent)
 
     def test_sparse_csv_rows_budget_the_padded_width(self):
         self.write_csv([["имя", "поле", "другое"], ["Анна"], ["Мария"]])

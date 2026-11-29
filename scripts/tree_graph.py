@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 
 from audit_evidence import Register, audit_registers, load_registers, plural_ru
 from build_pdf import find_chrome, print_pdf
-from research_common import atomic_bytes
+from research_common import atomic_bytes, configure_utf8_stdio
 from tree_i18n import LANGUAGES, LanguageChoice, choose_language, load_vocabulary
 from tree_layout import layout
 from tree_model import Graph, IdConflictError, build_graph
@@ -230,4 +230,6 @@ def _pick_browser(explicit: str | None) -> str | None:
 
 
 if __name__ == "__main__":
+    # Как у остальных скриптов навыка: в Windows pipe иначе получает текст в кодировке ANSI (cp1251).
+    configure_utf8_stdio()
     raise SystemExit(main())
